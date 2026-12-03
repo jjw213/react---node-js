@@ -1,0 +1,19 @@
+{
+  "name": "chat-server-backend",
+  "version": "1.0.0",
+  "description": "Backend for real-time chat server",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "test": "node --test test/*.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.13.0",
+    "cheerio": "^1.0.0-rc.12"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

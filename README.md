@@ -1,0 +1,29 @@
+# 실시간 채팅 서버
+
+Node.js Express 백엔드와 Vite + React 프론트엔드로 구축된 실시간 채팅 서버입니다.
+
+## 현재까지 구현된 기능
+- 프로젝트 초기 설정 및 뼈대 구성
+- Express 서버 초기화
+- Vite + React 프론트엔드 구조 설정
+- API 명세 정의
+- CORS 및 WebSocket 연결 준비
+
+## 실행 방법
+
+### 백엔드 실행
+```
+cd backend
+npm install
+npm run dev
+```
+
+### 프론트엔드 실행
+```
+cd frontend
+npm install
+npm run dev
+```
+
+백엔드 서버는 localhost:3000에서 실행됩니다.
+프론트엔드는 localhost:5173에서 실행됩니다.
