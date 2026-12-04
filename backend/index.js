@@ -1,6 +1,7 @@
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
+import jwt from 'jsonwebtoken';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -9,9 +10,105 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
+// In-memory user storage (for demo purposes)
+const users = [];
+
+// JWT secret
+const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-key';
+
+// Helper function to generate JWT token
+const generateToken = (userId) => {
+  return jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: '1h' });
+};
+
 // Routes
 app.get('/', (req, res) => {
   res.json({ message: 'Chat server is running' });
+});
+
+// User registration
+app.post('/auth/register', (req, res) => {
+  const { username, password } = req.body;
+  
+  if (!username || !password) {
+    return res.status(400).json({ message: 'Username and password are required' });
+  }
+  
+  // Check if user already exists
+  const existingUser = users.find(user => user.username === username);
+  if (existingUser) {
+    return res.status(409).json({ message: 'User already exists' });
+  }
+  
+  // Create new user
+  const newUser = {
+    id: users.length + 1,
+    username,
+    password // In production, hash the password
+  };
+  
+  users.push(newUser);
+  
+  const token = generateToken(newUser.id);
+  
+  res.status(201).json({
+    message: 'User registered successfully',
+    user: {
+      id: newUser.id,
+      username: newUser.username
+    },
+    token
+  });
+});
+
+// User login
+app.post('/auth/login', (req, res) => {
+  const { username, password } = req.body;
+  
+  if (!username || !password) {
+    return res.status(400).json({ message: 'Username and password are required' });
+  }
+  
+  // Find user
+  const user = users.find(u => u.username === username && u.password === password);
+  
+  if (!user) {
+    return res.status(401).json({ message: 'Invalid credentials' });
+  }
+  
+  const token = generateToken(user.id);
+  
+  res.json({
+    message: 'Login successful',
+    user: {
+      id: user.id,
+      username: user.username
+    },
+    token
+  });
+});
+
+// Middleware to verify JWT token
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  
+  if (!token) {
+    return res.status(401).json({ message: 'Access token required' });
+  }
+  
+  jwt.verify(token, JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({ message: 'Invalid or expired token' });
+    }
+    req.user = user;
+    next();
+  });
+};
+
+// Protected route example
+app.get('/protected', authenticateToken, (req, res) => {
+  res.json({ message: 'This is a protected route', user: req.user });
 });
 
 // WebSocket server setup

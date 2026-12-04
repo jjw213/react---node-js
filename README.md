@@ -8,6 +8,8 @@ Node.js Express 백엔드와 Vite + React 프론트엔드로 구축된 실시간
 - Vite + React 프론트엔드 구조 설정
 - API 명세 정의
 - CORS 및 WebSocket 연결 준비
+- 사용자 등록, 로그인, JWT 토큰 기반 인증 시스템 구현
+- 프론트엔드에서 로그인 상태 관리
 
 ## 실행 방법
 

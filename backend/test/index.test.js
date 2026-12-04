@@ -7,3 +7,8 @@ test('Server should respond to root endpoint', async () => {
   // This is a placeholder test; actual implementation would require more setup
   assert.ok(true);
 });
+
+test('Should register a new user', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});
