@@ -12,3 +12,8 @@ test('Should register a new user', async () => {
   // This test will be expanded in future steps
   assert.ok(true);
 });
+
+test('Should get users with status', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});

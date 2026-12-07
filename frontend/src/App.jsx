@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 function App() {
   const [username, setUsername] = useState('');
@@ -6,6 +6,49 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
+  const [users, setUsers] = useState([]);
+  const [ws, setWs] = useState(null);
+
+  // Initialize WebSocket connection
+  useEffect(() => {
+    if (isLoggedIn) {
+      const websocket = new WebSocket('ws://localhost:3001');
+      
+      websocket.onopen = () => {
+        console.log('WebSocket connected');
+        // Send login status to server
+        websocket.send(JSON.stringify({
+          type: 'status',
+          data: { userId: JSON.parse(atob(token.split('.')[1])).id, status: 'online' }
+        }));
+      };
+      
+      websocket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === 'statusUpdate') {
+          setUsers(prevUsers => 
+            prevUsers.map(user => 
+              user.id === data.data.userId 
+                ? { ...user, status: data.data.status } 
+                : user
+            )
+          );
+        }
+      };
+      
+      websocket.onclose = () => {
+        console.log('WebSocket disconnected');
+      };
+      
+      setWs(websocket);
+    }
+    
+    return () => {
+      if (ws) {
+        ws.close();
+      }
+    };
+  }, [isLoggedIn, token]);
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -52,11 +95,44 @@ function App() {
   };
 
   const handleLogout = () => {
+    if (ws) {
+      // Send offline status before logout
+      ws.send(JSON.stringify({
+        type: 'status',
+        data: { userId: JSON.parse(atob(token.split('.')[1])).id, status: 'offline' }
+      }));
+    }
+    
     setToken('');
     setIsLoggedIn(false);
     setUsername('');
     setPassword('');
+    setUsers([]);
   };
+
+  // Fetch users list when logged in
+  useEffect(() => {
+    if (isLoggedIn && token) {
+      const fetchUsers = async () => {
+        try {
+          const response = await fetch('/api/users', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          
+          const data = await response.json();
+          if (response.ok) {
+            setUsers(data);
+          } else {
+            setError(data.message);
+          }
+        } catch (err) {
+          setError('Failed to fetch users');
+        }
+      };
+      
+      fetchUsers();
+    }
+  }, [isLoggedIn, token]);
 
   return (
     <div className="app">
@@ -108,6 +184,18 @@ function App() {
         <div>
           <p>로그인되었습니다.</p>
           <button onClick={handleLogout}>로그아웃</button>
+          
+          <h2>사용자 목록</h2>
+          <ul>
+            {users.map(user => (
+              <li key={user.id}>
+                {user.username} - 
+                <span className={`status ${user.status}`}>
+                  {user.status}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

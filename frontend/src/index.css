@@ -12,3 +12,11 @@ body {
   text-align: center;
   padding: 20px;
 }
+
+.status.online {
+  color: green;
+}
+
+.status.offline {
+  color: gray;
+}

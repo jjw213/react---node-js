@@ -12,6 +12,7 @@ app.use(express.json());
 
 // In-memory user storage (for demo purposes)
 const users = [];
+const userStatuses = new Map(); // userId -> status
 
 // JWT secret
 const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-key';
@@ -78,6 +79,9 @@ app.post('/auth/login', (req, res) => {
   
   const token = generateToken(user.id);
   
+  // Set user status to online
+  userStatuses.set(user.id, 'online');
+  
   res.json({
     message: 'Login successful',
     user: {
@@ -106,6 +110,31 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
+// Get all users with status
+app.get('/users', authenticateToken, (req, res) => {
+  const usersWithStatus = users.map(user => ({
+    id: user.id,
+    username: user.username,
+    status: userStatuses.get(user.id) || 'offline'
+  }));
+  
+  res.json(usersWithStatus);
+});
+
+// Get user status endpoint
+app.get('/users/status', authenticateToken, (req, res) => {
+  const statuses = [];
+  users.forEach(user => {
+    statuses.push({
+      id: user.id,
+      username: user.username,
+      status: userStatuses.get(user.id) || 'offline'
+    });
+  });
+  
+  res.json(statuses);
+});
+
 // Protected route example
 app.get('/protected', authenticateToken, (req, res) => {
   res.json({ message: 'This is a protected route', user: req.user });
@@ -118,7 +147,24 @@ wss.on('connection', (ws) => {
   console.log('New client connected');
   
   ws.on('message', (message) => {
-    console.log('Received:', message.toString());
+    const data = JSON.parse(message.toString());
+    console.log('Received:', data);
+    
+    // Handle status update
+    if (data.type === 'status') {
+      const { userId, status } = data.data;
+      userStatuses.set(userId, status);
+      
+      // Broadcast updated status to all clients
+      wss.clients.forEach((client) => {
+        if (client.readyState === ws.OPEN) {
+          client.send(JSON.stringify({
+            type: 'statusUpdate',
+            data: { userId, status }
+          }));
+        }
+      });
+    }
   });
   
   ws.on('close', () => {

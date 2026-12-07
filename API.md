@@ -21,8 +21,10 @@
 - GET /users/{id} - 사용자 정보 조회
 - PUT /users/{id} - 사용자 정보 수정
 - GET /users/{id}/rooms - 사용자 채팅방 목록 조회
+- GET /users/status - 사용자 상태 목록 조회 (실시간)
 
 ## 실시간 통신
 - WebSocket 연결 주소: ws://localhost:3001
   - 메시지 전송: { type: 'message', data: { roomId, content } }
   - 채팅방 입장: { type: 'join', data: { roomId, userId } }
+  - 사용자 상태 변경: { type: 'status', data: { userId, status } }
