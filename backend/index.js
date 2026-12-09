@@ -45,7 +45,9 @@ app.post('/auth/register', (req, res) => {
   const newUser = {
     id: users.length + 1,
     username,
-    password // In production, hash the password
+    password, // In production, hash the password
+    theme: 'light', // Default theme
+    nickname: username // Default nickname
   };
   
   users.push(newUser);
@@ -119,6 +121,77 @@ app.get('/users', authenticateToken, (req, res) => {
   }));
   
   res.json(usersWithStatus);
+});
+
+// Get user by ID
+app.get('/users/:id', authenticateToken, (req, res) => {
+  const userId = parseInt(req.params.id);
+  const user = users.find(u => u.id === userId);
+  
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  
+  res.json({
+    id: user.id,
+    username: user.username,
+    nickname: user.nickname,
+    theme: user.theme
+  });
+});
+
+// Update user profile
+app.put('/users/:id/profile', authenticateToken, (req, res) => {
+  const userId = parseInt(req.params.id);
+  const { nickname } = req.body;
+  
+  const user = users.find(u => u.id === userId);
+  
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  
+  // Update nickname
+  if (nickname) {
+    user.nickname = nickname;
+  }
+  
+  res.json({
+    message: 'Profile updated successfully',
+    user: {
+      id: user.id,
+      username: user.username,
+      nickname: user.nickname
+    }
+  });
+});
+
+// Update user theme
+app.put('/users/:id/theme', authenticateToken, (req, res) => {
+  const userId = parseInt(req.params.id);
+  const { theme } = req.body;
+  
+  const user = users.find(u => u.id === userId);
+  
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  
+  // Update theme
+  if (theme && (theme === 'light' || theme === 'dark')) {
+    user.theme = theme;
+  } else {
+    return res.status(400).json({ message: 'Invalid theme. Use light or dark.' });
+  }
+  
+  res.json({
+    message: 'Theme updated successfully',
+    user: {
+      id: user.id,
+      username: user.username,
+      theme: user.theme
+    }
+  });
 });
 
 // Get user status endpoint

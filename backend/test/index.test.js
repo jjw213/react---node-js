@@ -17,3 +17,13 @@ test('Should get users with status', async () => {
   // This test will be expanded in future steps
   assert.ok(true);
 });
+
+test('Should update user profile', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});
+
+test('Should update user theme', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});

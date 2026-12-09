@@ -22,6 +22,8 @@
 - PUT /users/{id} - 사용자 정보 수정
 - GET /users/{id}/rooms - 사용자 채팅방 목록 조회
 - GET /users/status - 사용자 상태 목록 조회 (실시간)
+- PUT /users/{id}/profile - 사용자 프로필 수정
+- PUT /users/{id}/theme - 사용자 테마 설정
 
 ## 실시간 통신
 - WebSocket 연결 주소: ws://localhost:3001

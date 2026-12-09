@@ -8,6 +8,9 @@ function App() {
   const [error, setError] = useState('');
   const [users, setUsers] = useState([]);
   const [ws, setWs] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [nickname, setNickname] = useState('');
+  const [theme, setTheme] = useState('light');
 
   // Initialize WebSocket connection
   useEffect(() => {
@@ -108,6 +111,7 @@ function App() {
     setUsername('');
     setPassword('');
     setUsers([]);
+    setCurrentUser(null);
   };
 
   // Fetch users list when logged in
@@ -131,8 +135,85 @@ function App() {
       };
       
       fetchUsers();
+      
+      // Fetch current user profile
+      const fetchCurrentUser = async () => {
+        try {
+          const userId = JSON.parse(atob(token.split('.')[1])).id;
+          const response = await fetch(`/api/users/${userId}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          
+          const data = await response.json();
+          if (response.ok) {
+            setCurrentUser(data);
+            setNickname(data.nickname);
+            setTheme(data.theme);
+          } else {
+            setError(data.message);
+          }
+        } catch (err) {
+          setError('Failed to fetch user profile');
+        }
+      };
+      
+      fetchCurrentUser();
     }
   }, [isLoggedIn, token]);
+
+  const handleProfileUpdate = async () => {
+    if (!token || !currentUser) return;
+    
+    try {
+      const userId = currentUser.id;
+      const response = await fetch(`/api/users/${userId}/profile`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ nickname })
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setCurrentUser({ ...currentUser, nickname });
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to update profile');
+    }
+  };
+
+  const handleThemeUpdate = async () => {
+    if (!token || !currentUser) return;
+    
+    try {
+      const userId = currentUser.id;
+      const response = await fetch(`/api/users/${userId}/theme`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ theme })
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setCurrentUser({ ...currentUser, theme });
+        setError('');
+        // Apply theme to body
+        document.body.className = theme;
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to update theme');
+    }
+  };
 
   return (
     <div className="app">
@@ -184,6 +265,30 @@ function App() {
         <div>
           <p>로그인되었습니다.</p>
           <button onClick={handleLogout}>로그아웃</button>
+          
+          {currentUser && (
+            <div>
+              <h2>사용자 설정</h2>
+              <div>
+                <label>닉네임: </label>
+                <input
+                  type="text"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                />
+                <button onClick={handleProfileUpdate}>닉네임 변경</button>
+              </div>
+              
+              <div>
+                <label>테마: </label>
+                <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+                  <option value="light">라이트</option>
+                  <option value="dark">다크</option>
+                </select>
+                <button onClick={handleThemeUpdate}>테마 변경</button>
+              </div>
+            </div>
+          )}
           
           <h2>사용자 목록</h2>
           <ul>
