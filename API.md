@@ -15,6 +15,7 @@
 - POST /messages - 메시지 전송
 - PUT /messages/{id} - 메시지 수정
 - DELETE /messages/{id} - 메시지 삭제
+- PUT /messages/{id}/read - 메시지 읽음 표시
 
 ## 사용자
 - GET /users - 사용자 목록 조회
@@ -30,3 +31,4 @@
   - 메시지 전송: { type: 'message', data: { roomId, content } }
   - 채팅방 입장: { type: 'join', data: { roomId, userId } }
   - 사용자 상태 변경: { type: 'status', data: { userId, status } }
+  - 메시지 읽음 표시: { type: 'read', data: { messageId, userId } }

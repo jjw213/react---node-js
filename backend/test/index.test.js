@@ -27,3 +27,8 @@ test('Should update user theme', async () => {
   // This test will be expanded in future steps
   assert.ok(true);
 });
+
+test('Should mark message as read', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});

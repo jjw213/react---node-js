@@ -10,9 +10,11 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// In-memory user storage (for demo purposes)
+// In-memory data storage (for demo purposes)
 const users = [];
 const userStatuses = new Map(); // userId -> status
+const rooms = [];
+const messages = [];
 
 // JWT secret
 const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-key';
@@ -208,6 +210,72 @@ app.get('/users/status', authenticateToken, (req, res) => {
   res.json(statuses);
 });
 
+// Get messages for a room
+app.get('/messages/:roomId', authenticateToken, (req, res) => {
+  const roomId = parseInt(req.params.roomId);
+  const roomMessages = messages.filter(msg => msg.roomId === roomId);
+  
+  res.json(roomMessages);
+});
+
+// Send message to a room
+app.post('/messages', authenticateToken, (req, res) => {
+  const { roomId, content } = req.body;
+  const userId = req.user.id;
+  
+  if (!roomId || !content) {
+    return res.status(400).json({ message: 'Room ID and content are required' });
+  }
+  
+  // Create new message
+  const newMessage = {
+    id: messages.length + 1,
+    roomId,
+    userId,
+    content,
+    timestamp: new Date(),
+    readBy: []
+  };
+  
+  messages.push(newMessage);
+  
+  res.status(201).json({
+    message: 'Message sent successfully',
+    message: newMessage
+  });
+});
+
+// Mark message as read
+app.put('/messages/:id/read', authenticateToken, (req, res) => {
+  const messageId = parseInt(req.params.id);
+  const userId = req.user.id;
+  
+  const message = messages.find(msg => msg.id === messageId);
+  
+  if (!message) {
+    return res.status(404).json({ message: 'Message not found' });
+  }
+  
+  // Check if user has already read the message
+  if (!message.readBy.includes(userId)) {
+    message.readBy.push(userId);
+    
+    // Broadcast to all clients in the room
+    wss.clients.forEach((client) => {
+      if (client.readyState === ws.OPEN && client.roomId === message.roomId) {
+        client.send(JSON.stringify({
+          type: 'messageRead',
+          data: { messageId, userId }
+        }));
+      }
+    });
+  }
+  
+  res.json({
+    message: 'Message marked as read'
+  });
+});
+
 // Protected route example
 app.get('/protected', authenticateToken, (req, res) => {
   res.json({ message: 'This is a protected route', user: req.user });
@@ -237,6 +305,26 @@ wss.on('connection', (ws) => {
           }));
         }
       });
+    }
+    
+    // Handle message read
+    if (data.type === 'read') {
+      const { messageId, userId } = data.data;
+      const message = messages.find(msg => msg.id === messageId);
+      
+      if (message && !message.readBy.includes(userId)) {
+        message.readBy.push(userId);
+        
+        // Broadcast to all clients in the room
+        wss.clients.forEach((client) => {
+          if (client.readyState === ws.OPEN && client.roomId === message.roomId) {
+            client.send(JSON.stringify({
+              type: 'messageRead',
+              data: { messageId, userId }
+            }));
+          }
+        });
+      }
     }
   });
   

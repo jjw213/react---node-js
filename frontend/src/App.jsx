@@ -11,6 +11,10 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [nickname, setNickname] = useState('');
   const [theme, setTheme] = useState('light');
+  const [rooms, setRooms] = useState([]);
+  const [messages, setMessages] = useState({});
+  const [currentRoomId, setCurrentRoomId] = useState(null);
+  const [newMessage, setNewMessage] = useState('');
 
   // Initialize WebSocket connection
   useEffect(() => {
@@ -28,6 +32,8 @@ function App() {
       
       websocket.onmessage = (event) => {
         const data = JSON.parse(event.data);
+        console.log('Received WebSocket message:', data);
+        
         if (data.type === 'statusUpdate') {
           setUsers(prevUsers => 
             prevUsers.map(user => 
@@ -36,6 +42,22 @@ function App() {
                 : user
             )
           );
+        }
+        
+        if (data.type === 'messageRead') {
+          const { messageId, userId } = data.data;
+          // Update message read status in UI
+          setMessages(prevMessages => {
+            const roomMessages = prevMessages[currentRoomId] || [];
+            const updatedMessages = roomMessages.map(msg => {
+              if (msg.id === messageId) {
+                const isRead = msg.readBy.includes(userId);
+                return { ...msg, readBy: isRead ? msg.readBy : [...msg.readBy, userId] };
+              }
+              return msg;
+            });
+            return { ...prevMessages, [currentRoomId]: updatedMessages };
+          });
         }
       };
       
@@ -215,6 +237,109 @@ function App() {
     }
   };
 
+  const handleCreateRoom = async () => {
+    try {
+      const response = await fetch('/api/rooms', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ name: 'New Room' })
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setRooms(prev => [...prev, data.room]);
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to create room');
+    }
+  };
+
+  const handleJoinRoom = async (roomId) => {
+    setCurrentRoomId(roomId);
+    // Fetch messages for the room
+    try {
+      const response = await fetch(`/api/messages/${roomId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setMessages(prev => ({ ...prev, [roomId]: data }));
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to fetch messages');
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!newMessage.trim() || !currentRoomId) return;
+    
+    try {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ roomId: currentRoomId, content: newMessage })
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setMessages(prev => {
+          const roomMessages = prev[currentRoomId] || [];
+          return { ...prev, [currentRoomId]: [...roomMessages, data.message] };
+        });
+        setNewMessage('');
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to send message');
+    }
+  };
+
+  const handleMarkAsRead = async (messageId) => {
+    try {
+      const response = await fetch(`/api/messages/${messageId}/read`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        // Update UI immediately
+        setMessages(prev => {
+          const roomMessages = prev[currentRoomId] || [];
+          const updatedMessages = roomMessages.map(msg => {
+            if (msg.id === messageId) {
+              return { ...msg, readBy: [...msg.readBy, JSON.parse(atob(token.split('.')[1])).id] };
+            }
+            return msg;
+          });
+          return { ...prev, [currentRoomId]: updatedMessages };
+        });
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to mark as read');
+    }
+  };
+
   return (
     <div className="app">
       <h1>채팅 서버</h1>
@@ -301,6 +426,43 @@ function App() {
               </li>
             ))}
           </ul>
+          
+          <div>
+            <h2>채팅방</h2>
+            <button onClick={handleCreateRoom}>채팅방 생성</button>
+            <ul>
+              {rooms.map(room => (
+                <li key={room.id}>
+                  <button onClick={() => handleJoinRoom(room.id)}>{room.name}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          
+          {currentRoomId && (
+            <div>
+              <h2>채팅방 #{currentRoomId}</h2>
+              <div className="messages">
+                {messages[currentRoomId] && messages[currentRoomId].map(message => (
+                  <div key={message.id}>
+                    <p>{message.content}</p>
+                    <small>{new Date(message.timestamp).toLocaleString()}</small>
+                    <button onClick={() => handleMarkAsRead(message.id)}>읽음 표시</button>
+                    <span>읽음: {message.readBy.length}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="send-message">
+                <input
+                  type="text"
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  placeholder="메시지 입력"
+                />
+                <button onClick={handleSendMessage}>전송</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
