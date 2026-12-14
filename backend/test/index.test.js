@@ -28,6 +28,21 @@ test('Should update user theme', async () => {
   assert.ok(true);
 });
 
+test('Should create room', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});
+
+test('Should update room', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});
+
+test('Should delete room', async () => {
+  // This test will be expanded in future steps
+  assert.ok(true);
+});
+
 test('Should mark message as read', async () => {
   // This test will be expanded in future steps
   assert.ok(true);

@@ -210,6 +210,113 @@ app.get('/users/status', authenticateToken, (req, res) => {
   res.json(statuses);
 });
 
+// Get all rooms
+app.get('/rooms', authenticateToken, (req, res) => {
+  res.json(rooms);
+});
+
+// Create a new room
+app.post('/rooms', authenticateToken, (req, res) => {
+  const { name } = req.body;
+  const userId = req.user.id;
+  
+  if (!name) {
+    return res.status(400).json({ message: 'Room name is required' });
+  }
+  
+  // Create new room
+  const newRoom = {
+    id: rooms.length + 1,
+    name,
+    creatorId: userId,
+    createdAt: new Date(),
+    participants: [userId]
+  };
+  
+  rooms.push(newRoom);
+  
+  res.status(201).json({
+    message: 'Room created successfully',
+    room: newRoom
+  });
+});
+
+// Get a specific room by ID
+app.get('/rooms/:id', authenticateToken, (req, res) => {
+  const roomId = parseInt(req.params.id);
+  const room = rooms.find(r => r.id === roomId);
+  
+  if (!room) {
+    return res.status(404).json({ message: 'Room not found' });
+  }
+  
+  res.json(room);
+});
+
+// Update room information
+app.put('/rooms/:id', authenticateToken, (req, res) => {
+  const roomId = parseInt(req.params.id);
+  const { name } = req.body;
+  const userId = req.user.id;
+  
+  const room = rooms.find(r => r.id === roomId);
+  
+  if (!room) {
+    return res.status(404).json({ message: 'Room not found' });
+  }
+  
+  // Check if user is the creator or has admin rights
+  if (room.creatorId !== userId) {
+    return res.status(403).json({ message: 'Permission denied' });
+  }
+  
+  // Update room name if provided
+  if (name) {
+    room.name = name;
+  }
+  
+  res.json({
+    message: 'Room updated successfully',
+    room
+  });
+});
+
+// Delete a room
+app.delete('/rooms/:id', authenticateToken, (req, res) => {
+  const roomId = parseInt(req.params.id);
+  const userId = req.user.id;
+  
+  const roomIndex = rooms.findIndex(r => r.id === roomId);
+  
+  if (roomIndex === -1) {
+    return res.status(404).json({ message: 'Room not found' });
+  }
+  
+  const room = rooms[roomIndex];
+  
+  // Check if user is the creator or has admin rights
+  if (room.creatorId !== userId) {
+    return res.status(403).json({ message: 'Permission denied' });
+  }
+  
+  // Remove room
+  rooms.splice(roomIndex, 1);
+  
+  // Remove messages in this room
+  const messagesToRemove = messages.filter(msg => msg.roomId === roomId);
+  const messageIds = messagesToRemove.map(msg => msg.id);
+  
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messageIds.includes(messages[i].id)) {
+      messages.splice(i, 1);
+    }
+  }
+  
+  res.json({
+    message: 'Room deleted successfully'
+  });
+});
+
 // Get messages for a room
 app.get('/messages/:roomId', authenticateToken, (req, res) => {
   const roomId = parseInt(req.params.roomId);
@@ -225,6 +332,12 @@ app.post('/messages', authenticateToken, (req, res) => {
   
   if (!roomId || !content) {
     return res.status(400).json({ message: 'Room ID and content are required' });
+  }
+  
+  // Check if user is in the room
+  const room = rooms.find(r => r.id === roomId);
+  if (!room || !room.participants.includes(userId)) {
+    return res.status(403).json({ message: 'Permission denied' });
   }
   
   // Create new message
@@ -254,6 +367,12 @@ app.put('/messages/:id/read', authenticateToken, (req, res) => {
   
   if (!message) {
     return res.status(404).json({ message: 'Message not found' });
+  }
+  
+  // Check if user is in the room
+  const room = rooms.find(r => r.id === message.roomId);
+  if (!room || !room.participants.includes(userId)) {
+    return res.status(403).json({ message: 'Permission denied' });
   }
   
   // Check if user has already read the message

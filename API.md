@@ -8,6 +8,7 @@
 - GET /rooms - 채팅방 목록 조회
 - POST /rooms - 채팅방 생성
 - GET /rooms/{id} - 채팅방 정보 조회
+- PUT /rooms/{id} - 채팅방 정보 수정
 - DELETE /rooms/{id} - 채팅방 삭제
 
 ## 메시지

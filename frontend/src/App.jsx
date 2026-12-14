@@ -15,6 +15,9 @@ function App() {
   const [messages, setMessages] = useState({});
   const [currentRoomId, setCurrentRoomId] = useState(null);
   const [newMessage, setNewMessage] = useState('');
+  const [newRoomName, setNewRoomName] = useState('');
+  const [editingRoomId, setEditingRoomId] = useState(null);
+  const [editRoomName, setEditRoomName] = useState('');
 
   // Initialize WebSocket connection
   useEffect(() => {
@@ -180,6 +183,26 @@ function App() {
       };
       
       fetchCurrentUser();
+      
+      // Fetch rooms
+      const fetchRooms = async () => {
+        try {
+          const response = await fetch('/api/rooms', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          
+          const data = await response.json();
+          if (response.ok) {
+            setRooms(data);
+          } else {
+            setError(data.message);
+          }
+        } catch (err) {
+          setError('Failed to fetch rooms');
+        }
+      };
+      
+      fetchRooms();
     }
   }, [isLoggedIn, token]);
 
@@ -238,6 +261,8 @@ function App() {
   };
 
   const handleCreateRoom = async () => {
+    if (!newRoomName.trim()) return;
+    
     try {
       const response = await fetch('/api/rooms', {
         method: 'POST',
@@ -245,12 +270,13 @@ function App() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ name: 'New Room' })
+        body: JSON.stringify({ name: newRoomName })
       });
       
       const data = await response.json();
       if (response.ok) {
         setRooms(prev => [...prev, data.room]);
+        setNewRoomName('');
         setError('');
       } else {
         setError(data.message);
@@ -337,6 +363,63 @@ function App() {
       }
     } catch (err) {
       setError('Failed to mark as read');
+    }
+  };
+
+  const handleUpdateRoom = async (roomId, newName) => {
+    try {
+      const response = await fetch(`/api/rooms/${roomId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ name: newName })
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setRooms(prev => 
+          prev.map(room => 
+            room.id === roomId ? { ...room, name: newName } : room
+          )
+        );
+        setEditingRoomId(null);
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to update room');
+    }
+  };
+
+  const handleDeleteRoom = async (roomId) => {
+    try {
+      const response = await fetch(`/api/rooms/${roomId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      if (response.ok) {
+        setRooms(prev => prev.filter(room => room.id !== roomId));
+        if (currentRoomId === roomId) {
+          setCurrentRoomId(null);
+          setMessages(prev => {
+            const newMessages = { ...prev };
+            delete newMessages[roomId];
+            return newMessages;
+          });
+        }
+        setError('');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Failed to delete room');
     }
   };
 
@@ -429,11 +512,40 @@ function App() {
           
           <div>
             <h2>채팅방</h2>
-            <button onClick={handleCreateRoom}>채팅방 생성</button>
+            <div>
+              <input
+                type="text"
+                value={newRoomName}
+                onChange={(e) => setNewRoomName(e.target.value)}
+                placeholder="채팅방 이름"
+              />
+              <button onClick={handleCreateRoom}>채팅방 생성</button>
+            </div>
+            
             <ul>
               {rooms.map(room => (
                 <li key={room.id}>
-                  <button onClick={() => handleJoinRoom(room.id)}>{room.name}</button>
+                  {editingRoomId === room.id ? (
+                    <div>
+                      <input
+                        type="text"
+                        value={editRoomName}
+                        onChange={(e) => setEditRoomName(e.target.value)}
+                      />
+                      <button onClick={() => handleUpdateRoom(room.id, editRoomName)}>저장</button>
+                      <button onClick={() => setEditingRoomId(null)}>취소</button>
+                    </div>
+                  ) : (
+                    <div>
+                      <span>{room.name}</span>
+                      <button onClick={() => {
+                        setEditingRoomId(room.id);
+                        setEditRoomName(room.name);
+                      }}>수정</button>
+                      <button onClick={() => handleDeleteRoom(room.id)}>삭제</button>
+                      <button onClick={() => handleJoinRoom(room.id)}>입장</button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
